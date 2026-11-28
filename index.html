@@ -16,7 +16,7 @@
       <div class="login-visual-copy">
         <div class="eyebrow">KHÔNG GIAN ÔN TẬP</div>
         <h1>Học chắc<br>từng câu hỏi<span class="brand-dot">.</span></h1>
-        <p>Bốn bộ đề chứng chỉ trong một nơi. Theo dõi tiến độ, xem lời giải và luyện lại đúng câu bạn cần.</p>
+        <p>Bốn bộ đề chứng chỉ trong một nơi. Luyện từng câu, xem lời giải và thi thử có giới hạn thời gian.</p>
       </div>
       <div class="login-visual-foot">817 CÂU HỎI <span>·</span> 04 BỘ ĐỀ</div>
     </div>
@@ -47,7 +47,7 @@
       </div>
     </header>
     <main id="dashboard" class="page-wrap">
-      <div class="page-heading"><div><div class="eyebrow">THƯ VIỆN BỘ ĐỀ</div><h1>Chọn bộ đề ôn tập</h1><p class="muted">Luyện theo từng chứng chỉ, tiếp tục từ câu đang học.</p></div><div class="total-badge"><strong>817</strong><span>câu hỏi</span></div></div>
+      <div class="page-heading"><div><div class="eyebrow">THƯ VIỆN BỘ ĐỀ</div><h1>Chọn chứng chỉ</h1><p class="muted">Luyện từng câu hoặc làm đề thi thử có giới hạn thời gian.</p></div><div class="total-badge"><strong>817</strong><span>câu hỏi</span></div></div>
       <div id="exam-list" class="exam-list"></div>
       <footer class="page-footer">CertLab · Học từng câu, tiến bộ mỗi ngày</footer>
     </main>
@@ -57,6 +57,25 @@
         <aside class="sidebar"><div class="sidebar-header"><div><h2>Bản đồ câu hỏi</h2><span id="map-total"></span></div></div><div class="filters" role="group" aria-label="Lọc câu hỏi"><button data-filter="all" class="active" type="button">Tất cả <span id="filter-all-count"></span></button><button data-filter="incorrect" type="button">Câu sai <span id="filter-incorrect-count"></span></button><button data-filter="flagged" type="button">Đánh dấu <span id="filter-flagged-count"></span></button><button data-filter="unanswered" type="button">Chưa trả lời <span id="filter-unanswered-count"></span></button></div><p id="map-status" class="map-status" aria-live="polite"></p><div id="question-map" class="question-map"></div><div class="map-paging"><button id="map-prev" type="button" aria-label="Trang câu hỏi trước">←</button><span id="map-page"></span><button id="map-next" type="button" aria-label="Trang câu hỏi tiếp">→</button></div><div class="legend"><span><i class="legend-dot current"></i> Hiện tại</span><span><i class="legend-dot correct"></i> Đúng</span><span><i class="legend-dot incorrect"></i> Sai</span><span><i class="legend-dot flagged"></i> Đánh dấu</span></div></aside>
         <section id="question-panel" class="question-panel" aria-live="polite"></section>
       </div>
+    </main>
+    <main id="mock-setup" class="page-wrap mock-setup" hidden>
+      <button id="mock-setup-back" class="back-button" type="button">← Tất cả bộ đề</button>
+      <div class="eyebrow">THI THỬ</div>
+      <h1 id="mock-setup-title"></h1>
+      <p class="muted" id="mock-setup-intro"></p>
+      <div class="mock-setup-card">
+        <div class="mock-facts"><span><strong id="mock-setup-count"></strong> câu hỏi</span><span><strong>120</strong> phút</span><span>Chấm điểm sau khi nộp</span></div>
+        <fieldset id="mock-version-field" class="mock-version-field"><legend>Phiên bản bài thi</legend><label><input type="radio" name="mock-version" value="current"> Đến ngày 6/12/2026 <span id="mock-current-count"></span></label><label><input type="radio" name="mock-version" value="updated"> Từ ngày 7/12/2026 <span id="mock-updated-count"></span></label></fieldset>
+        <p id="mock-profile-note" class="mock-profile-note"></p>
+        <p class="mock-note">Câu hỏi được lấy ngẫu nhiên, không lặp trong một lượt. Đồng hồ tiếp tục chạy nếu bạn rời trang. Điểm thi thử là tỷ lệ trả lời đúng, không phải điểm quy đổi chính thức.</p>
+        <p class="mock-source"><a id="mock-guide-link" href="#" target="_blank" rel="noopener noreferrer">Xem hướng dẫn bài thi của Anthropic ↗</a></p>
+        <div id="mock-last-result" class="mock-last-result" hidden></div>
+        <div class="mock-setup-actions"><button id="mock-start-button" class="button primary" type="button">Bắt đầu thi thử →</button><button id="mock-review-last" class="button subtle" type="button" hidden>Xem lại lượt trước</button></div>
+      </div>
+    </main>
+    <main id="mock-exam" class="practice-page" hidden>
+      <div class="practice-heading page-wrap"><button id="mock-back-button" class="back-button" type="button">← Tất cả bộ đề</button><div class="practice-heading-row"><div><div class="eyebrow">ĐỀ THI THỬ · <span id="mock-official-code"></span></div><h1 id="mock-title"></h1></div><div id="mock-timer" class="mock-timer" role="timer" aria-live="off">120:00</div></div><div class="mock-progress-row"><span id="mock-progress-text"></span><button id="mock-map-jump" class="button subtle mock-mobile-nav" type="button">Bản đồ câu</button><button id="mock-submit-button" class="button primary" type="button">Nộp bài</button><button id="mock-new-button" class="button subtle" type="button" hidden>Tạo đề mới</button></div><div class="progress-track"><div id="mock-progress-fill"></div></div><div id="mock-summary" class="mock-summary" hidden></div></div>
+      <div class="workspace page-wrap"><aside class="sidebar" id="mock-sidebar"><div class="sidebar-header"><div><h2>Bản đồ câu hỏi</h2><span id="mock-map-total"></span></div><button id="mock-question-jump" class="back-button mock-mobile-nav" type="button">↑ Câu hiện tại</button></div><p id="mock-map-help" class="mock-map-help">Chọn số câu để chuyển nhanh. Chấm điểm sau khi nộp bài.</p><div id="mock-map" class="question-map"></div><div class="map-paging"><button id="mock-map-prev" type="button" aria-label="Trang câu hỏi trước">←</button><span id="mock-map-page"></span><button id="mock-map-next" type="button" aria-label="Trang câu hỏi tiếp">→</button></div><div class="legend"><span><i class="legend-dot current"></i> Hiện tại</span><span id="mock-legend-answered"><i class="legend-dot answered"></i> Đã chọn</span><span id="mock-legend-correct" hidden><i class="legend-dot correct"></i> Đúng</span><span id="mock-legend-incorrect" hidden><i class="legend-dot incorrect"></i> Sai/chưa làm</span><span><i class="legend-dot flagged"></i> Đánh dấu</span></div></aside><section id="mock-question-panel" class="question-panel" aria-live="polite"></section></div>
     </main>
   </div>
 </body>
