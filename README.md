@@ -1,6 +1,6 @@
 # CertLab
 
-Ứng dụng ôn tập và thi thử bốn chứng chỉ Claude. Đề thi thử lấy câu ngẫu nhiên theo số câu của bài thi chính thức, giới hạn 120 phút và chỉ hiện đáp án sau khi nộp. Dữ liệu câu hỏi, bản dịch, đáp án, giải thích và hình minh họa được mã hóa bằng AES-256-GCM trước khi đưa vào repo này. Mật khẩu không nằm trong mã nguồn.
+Ứng dụng ôn tập và thi thử bốn chứng chỉ Claude. Đề thi thử có thể chọn số câu, khoảng câu nguồn và xáo trộn phương án trả lời. Đề đầy đủ có 120 phút; đề ngắn có thời gian tương ứng. Đáp án chỉ hiện sau khi nộp. Dữ liệu câu hỏi, bản dịch, đáp án, giải thích và hình minh họa được mã hóa bằng AES-256-GCM trước khi đưa vào repo này. Mật khẩu không nằm trong mã nguồn.
 
 ## Truy cập
 

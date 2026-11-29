@@ -64,11 +64,17 @@
       <h1 id="mock-setup-title"></h1>
       <p class="muted" id="mock-setup-intro"></p>
       <div class="mock-setup-card">
-        <div class="mock-facts"><span><strong id="mock-setup-count"></strong> câu hỏi</span><span><strong>120</strong> phút</span><span>Chấm điểm sau khi nộp</span></div>
+        <div class="mock-facts"><span><strong id="mock-setup-count"></strong> câu hỏi</span><span><strong id="mock-setup-minutes">120</strong> phút</span><span>Chấm điểm sau khi nộp</span></div>
         <fieldset id="mock-version-field" class="mock-version-field"><legend>Phiên bản bài thi</legend><label><input type="radio" name="mock-version" value="current"> Đến ngày 6/12/2026 <span id="mock-current-count"></span></label><label><input type="radio" name="mock-version" value="updated"> Từ ngày 7/12/2026 <span id="mock-updated-count"></span></label></fieldset>
+        <div class="mock-setup-grid">
+          <div class="mock-setting"><label for="mock-question-count">Số câu muốn làm</label><input id="mock-question-count" type="number" min="1" step="1" inputmode="numeric"><div class="mock-presets"><button type="button" data-mock-preset="10">10 câu</button><button type="button" data-mock-preset="15">15 câu</button><button type="button" data-mock-preset="full">Đề đầy đủ</button></div></div>
+          <div class="mock-setting"><div class="mock-setting-title">Lấy câu trong khoảng</div><div class="mock-range"><label for="mock-range-start">Từ câu<input id="mock-range-start" type="number" min="1" step="1" inputmode="numeric"></label><label for="mock-range-end">Đến câu<input id="mock-range-end" type="number" min="1" step="1" inputmode="numeric"></label></div><p id="mock-range-total" class="mock-setting-hint"></p></div>
+        </div>
+        <label class="mock-toggle" for="mock-shuffle-answers"><input id="mock-shuffle-answers" type="checkbox"><span><strong>Xáo trộn câu trả lời</strong><small>Thay đổi thứ tự các phương án trong mỗi câu. Thứ tự được giữ nguyên trong suốt lượt thi.</small></span></label>
         <p id="mock-profile-note" class="mock-profile-note"></p>
-        <p class="mock-note">Câu hỏi được lấy ngẫu nhiên, không lặp trong một lượt. Đồng hồ tiếp tục chạy nếu bạn rời trang. Điểm thi thử là tỷ lệ trả lời đúng, không phải điểm quy đổi chính thức.</p>
+        <p class="mock-note">Câu hỏi được lấy ngẫu nhiên trong khoảng bạn chọn, không lặp trong một lượt. Đề ngắn có thời gian tương ứng với số câu. Đồng hồ tiếp tục chạy nếu bạn rời trang. Điểm thi thử là tỷ lệ trả lời đúng, không phải điểm quy đổi chính thức.</p>
         <p class="mock-source"><a id="mock-guide-link" href="#" target="_blank" rel="noopener noreferrer">Xem hướng dẫn bài thi của Anthropic ↗</a></p>
+        <p id="mock-setup-error" class="form-error" role="alert" hidden></p>
         <div id="mock-last-result" class="mock-last-result" hidden></div>
         <div class="mock-setup-actions"><button id="mock-start-button" class="button primary" type="button">Bắt đầu thi thử →</button><button id="mock-review-last" class="button subtle" type="button" hidden>Xem lại lượt trước</button></div>
       </div>

@@ -352,12 +352,32 @@
   function scoreMock(state) { return state.result || { right: 0, wrong: 0, unanswered: 0 }; }
   function defaultMockVersion() { return Date.now() >= Date.parse('2026-12-06T17:00:00Z') ? 'updated' : 'current'; }
   function selectedMockVersion() { return $('input[name="mock-version"]:checked')?.value || 'current'; }
-  function updateMockSetupProfile() {
+  function mockOfficialCount() {
     const profile = mockProfiles[mockCode];
     const version = profile.updated && selectedMockVersion() === 'updated' ? 'updated' : 'current';
-    $('#mock-setup-count').textContent = version === 'updated' ? profile.updated : profile.current;
+    return version === 'updated' ? profile.updated : profile.current;
+  }
+  function mockMinutes(count) { return Math.max(1, Math.ceil(120 * count / mockOfficialCount())); }
+  function updateMockSetupDetails() {
+    const count = Number($('#mock-question-count').value);
+    const validCount = Number.isInteger(count) && count >= 1 && count <= mockOfficialCount();
+    $('#mock-setup-count').textContent = validCount ? count : '—';
+    $('#mock-setup-minutes').textContent = validCount ? mockMinutes(count) : '—';
+    $$('.mock-presets [data-mock-preset]').forEach(button => button.classList.toggle('active', button.dataset.mockPreset === 'full' ? count === mockOfficialCount() : count !== mockOfficialCount() && Number(button.dataset.mockPreset) === count));
+    $('#mock-setup-error').hidden = true;
+  }
+  function updateMockSetupProfile(resetCount = false) {
+    const profile = mockProfiles[mockCode];
+    const version = profile.updated && selectedMockVersion() === 'updated' ? 'updated' : 'current';
+    const countInput = $('#mock-question-count');
+    const previousMax = Number(countInput.max);
+    const wasFull = !countInput.value || Number(countInput.value) === previousMax;
+    countInput.max = mockOfficialCount();
+    if (resetCount || wasFull) countInput.value = mockOfficialCount();
+    else if (Number(countInput.value) > mockOfficialCount()) countInput.value = mockOfficialCount();
     $('#mock-guide-link').href = version === 'updated' ? profile.guideUpdated : profile.guideCurrent;
-    $('#mock-profile-note').textContent = version === 'updated' ? 'Bài thi thật gồm 70 câu, trong đó 10 câu không tính điểm và không được đánh dấu. Đề thi thử chấm cả 70 câu.' : mockCode === 'CCA-F' ? 'Bài thi thật gồm 4 tình huống, mỗi tình huống 15 câu. Đề thi thử trộn câu từ ngân hàng hiện có.' : '';
+    $('#mock-profile-note').textContent = version === 'updated' ? 'Bài thi thật gồm 70 câu, trong đó 10 câu không tính điểm và không được đánh dấu. Đề thi thử chấm tất cả các câu bạn chọn.' : mockCode === 'CCA-F' ? 'Bài thi thật gồm 4 tình huống, mỗi tình huống 15 câu. Đề thi thử trộn câu từ ngân hàng hiện có.' : '';
+    updateMockSetupDetails();
   }
   function renderMockSetup(code) {
     const found = manifest.find(entry => entry.code === code);
@@ -372,8 +392,16 @@
     $('#mock-version-field').hidden = !profile.updated;
     $('#mock-current-count').textContent = `${profile.current} câu`;
     $('#mock-updated-count').textContent = profile.updated ? `${profile.updated} câu` : '';
-    $(`input[name="mock-version"][value="${profile.updated ? defaultMockVersion() : 'current'}"]`).checked = true;
-    updateMockSetupProfile();
+    $(`input[name="mock-version"][value="${profile.updated ? previous?.version || defaultMockVersion() : 'current'}"]`).checked = true;
+    updateMockSetupProfile(true);
+    $('#mock-question-count').value = Math.min(previous?.questionIds.length || mockOfficialCount(), mockOfficialCount());
+    $('#mock-range-start').max = found.count;
+    $('#mock-range-end').max = found.count;
+    $('#mock-range-start').value = previous?.sourceStart || 1;
+    $('#mock-range-end').value = previous?.sourceEnd || found.count;
+    $('#mock-range-total').textContent = `Ngân hàng ${found.count} câu; số thứ tự như trong bộ luyện từng câu.`;
+    $('#mock-shuffle-answers').checked = !!previous?.shuffleAnswers;
+    updateMockSetupDetails();
     $('#mock-last-result').hidden = !previous?.submittedAt;
     $('#mock-review-last').hidden = !previous?.submittedAt;
     if (previous?.submittedAt) $('#mock-last-result').textContent = `Lần trước: ${scoreMock(previous).right}/${previous.questionIds.length} câu đúng. Bạn có thể xem lại hoặc tạo đề ngẫu nhiên mới.`;
@@ -396,9 +424,9 @@
       return response.json();
     }).then(blob => decryptBlob(blob, encryptionKey)).then(JSON.parse);
   }
-  function shuffledMockPool(bank) {
+  function shuffledMockPool(bank, rangeStart, rangeEnd) {
     const seen = new Set();
-    const pool = bank.filter(question => {
+    const pool = bank.slice(rangeStart - 1, rangeEnd).filter(question => {
       const text = question.prompt.includes('<img') ? question.id : question.prompt.replace(/<[^>]*>/g, ' ').replace(/&[^;]+;/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
       if (seen.has(text) || question.options.every(option => /^Option [A-D]$/.test(option.html.replace(/<[^>]*>/g, '').trim()))) return false;
       seen.add(text);
@@ -414,26 +442,58 @@
     const code = mockCode;
     const profile = mockProfiles[code];
     const version = profile.updated && selectedMockVersion() === 'updated' ? 'updated' : 'current';
-    const count = version === 'updated' ? profile.updated : profile.current;
+    const count = Number($('#mock-question-count').value);
+    const rangeStart = Number($('#mock-range-start').value);
+    const rangeEnd = Number($('#mock-range-end').value);
+    const bankCount = manifest.find(entry => entry.code === code).count;
+    const error = $('#mock-setup-error');
+    if (!Number.isInteger(count) || count < 1 || count > mockOfficialCount()) {
+      error.textContent = `Chọn từ 1 đến ${mockOfficialCount()} câu cho phiên bản bài thi này.`;
+      error.hidden = false;
+      return;
+    }
+    if (!Number.isInteger(rangeStart) || !Number.isInteger(rangeEnd) || rangeStart < 1 || rangeEnd > bankCount || rangeStart > rangeEnd) {
+      error.textContent = `Khoảng câu phải nằm từ 1 đến ${bankCount}, với số bắt đầu không lớn hơn số kết thúc.`;
+      error.hidden = false;
+      return;
+    }
+    if (count > rangeEnd - rangeStart + 1) {
+      error.textContent = `Khoảng câu ${rangeStart}–${rangeEnd} chỉ có ${rangeEnd - rangeStart + 1} vị trí. Hãy giảm số câu hoặc mở rộng khoảng.`;
+      error.hidden = false;
+      return;
+    }
+    error.hidden = true;
     const button = $('#mock-start-button');
     button.disabled = true;
     button.textContent = 'Đang tạo đề…';
     try {
       const bank = await loadMockBank(code);
       if (mockCode !== code) return;
-      const pool = shuffledMockPool(bank);
-      if (pool.length < count) throw new Error('pool');
+      const pool = shuffledMockPool(bank, rangeStart, rangeEnd);
+      if (pool.length < count) throw new Error(`Trong khoảng câu ${rangeStart}–${rangeEnd} chỉ có ${pool.length} câu dùng được sau khi bỏ câu trùng hoặc thiếu nội dung. Hãy giảm số câu hoặc mở rộng khoảng.`);
       const previousIds = new Set(readMock(code)?.questionIds || []);
       const ordered = [...pool.filter(question => !previousIds.has(question.id)), ...pool.filter(question => previousIds.has(question.id))];
       mockQuestions = ordered.slice(0, count);
       const startedAt = Date.now();
-      mock = { version, questionIds: mockQuestions.map(question => question.id), startedAt, deadline: startedAt + 120 * 60000, current: 0, answers: {}, flags: {}, submittedAt: null, result: null };
+      const shuffleAnswers = $('#mock-shuffle-answers').checked;
+      const optionOrders = {};
+      if (shuffleAnswers) mockQuestions.forEach(question => {
+        const keys = question.options.map(option => option.key);
+        for (let i = keys.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [keys[i], keys[j]] = [keys[j], keys[i]];
+        }
+        if (keys.length > 1 && keys.every((key, index) => key === question.options[index].key)) [keys[0], keys[1]] = [keys[1], keys[0]];
+        optionOrders[question.id] = keys;
+      });
+      const minutes = mockMinutes(count);
+      mock = { version, questionIds: mockQuestions.map(question => question.id), sourceStart: rangeStart, sourceEnd: rangeEnd, shuffleAnswers, optionOrders, minutes, startedAt, deadline: startedAt + minutes * 60000, current: 0, answers: {}, flags: {}, submittedAt: null, result: null };
       mockPage = 0;
       saveMock();
       showMockExam();
-    } catch {
-      $('#mock-last-result').hidden = false;
-      $('#mock-last-result').textContent = 'Không tạo được đề thi thử. Kiểm tra kết nối rồi thử lại.';
+    } catch (cause) {
+      error.textContent = cause.message?.startsWith('Trong khoảng câu') ? cause.message : 'Không tạo được đề thi thử. Kiểm tra kết nối rồi thử lại.';
+      error.hidden = false;
     } finally {
       button.disabled = false;
       button.textContent = 'Bắt đầu thi thử →';
@@ -541,16 +601,20 @@
     const answer = mockAnswer(index);
     const finished = !!mock.submittedAt;
     const isRight = finished && mockCorrect(index);
+    const savedOrder = mock.optionOrders?.[question.id];
+    const options = Array.isArray(savedOrder) && savedOrder.length === question.options.length && savedOrder.every(key => question.options.some(option => option.key === key)) && new Set(savedOrder).size === savedOrder.length
+      ? savedOrder.map(key => question.options.find(option => option.key === key)) : question.options;
     const correctOptions = question.options.filter(option => question.correct.includes(option.key));
-    const translatedAnswers = (question.answerTranslations || []).map((value, answerIndex) => `<li><span class="study-answer-number">${correctOptions[answerIndex]?.number ?? answerIndex + 1}</span><span>${escapeHtml(value.replace(/^\s*\d+[.)]\s+/, '').trim())}</span></li>`).join('');
+    const displayNumber = key => options.findIndex(option => option.key === key) + 1;
+    const translatedAnswers = (question.answerTranslations || []).map((value, answerIndex) => `<li><span class="study-answer-number">${correctOptions[answerIndex] ? displayNumber(correctOptions[answerIndex].key) : answerIndex + 1}</span><span>${escapeHtml(value.replace(/^\s*\d+[.)]\s+/, '').trim())}</span></li>`).join('');
     const studyHtml = finished ? `<section class="study-review" aria-label="Bản dịch và giải thích đáp án"><div class="study-heading"><h3>Hiểu đề và đáp án</h3><span>EN → VI</span></div><div class="study-translation"><h4>Bản dịch đề bài</h4><p>${escapeHtml(question.translation || '').replace(/\n/g, '<br>')}</p></div>${translatedAnswers ? `<div class="study-answer"><h4>Đáp án đúng bằng tiếng Việt</h4><ol>${translatedAnswers}</ol></div>` : ''}<div class="study-reason"><h4>Vì sao chọn đáp án này?</h4><p>${escapeHtml(question.studyExplanation || '')}</p></div>${question.studyCaveat ? `<p class="study-caveat"><strong>Lưu ý về đề gốc:</strong> ${escapeHtml(question.studyCaveat)}</p>` : ''}</section>` : '';
-    const optionsHtml = question.options.map(option => {
+    const optionsHtml = options.map((option, optionIndex) => {
       const chosen = answer.includes(option.key);
       const good = finished && question.correct.includes(option.key);
       const bad = finished && chosen && !good;
-      return `<button type="button" class="option ${question.limit > 1 ? 'multi' : ''} ${chosen ? 'selected' : ''} ${good ? 'correct' : ''} ${bad ? 'wrong' : ''}" data-mock-option="${option.key}" aria-pressed="${chosen}" ${finished ? 'disabled' : ''}><span class="option-marker">${chosen || good ? '✓' : ''}</span><span class="option-index">${option.number}</span><span class="option-content rich-text">${option.html}</span><span class="option-status">${good ? 'Đúng' : bad ? 'Sai' : ''}</span></button>`;
+      return `<button type="button" class="option ${question.limit > 1 ? 'multi' : ''} ${chosen ? 'selected' : ''} ${good ? 'correct' : ''} ${bad ? 'wrong' : ''}" data-mock-option="${option.key}" aria-pressed="${chosen}" ${finished ? 'disabled' : ''}><span class="option-marker">${chosen || good ? '✓' : ''}</span><span class="option-index">${optionIndex + 1}</span><span class="option-content rich-text">${option.html}</span><span class="option-status">${good ? 'Đúng' : bad ? 'Sai' : ''}</span></button>`;
     }).join('');
-    $('#mock-question-panel').innerHTML = `<article class="question-card"><div class="question-top"><span class="question-kind">Câu ${index + 1}/${mockQuestions.length} · ${question.limit > 1 ? `Chọn ${question.correct.length} đáp án` : 'Chọn một đáp án'}</span><div class="question-tools"><button id="mock-flag-button" class="tool-button ${mock.flags?.[question.id] ? 'flagged' : ''}" type="button">${mock.flags?.[question.id] ? '⚑ Bỏ đánh dấu' : '⚑ Đánh dấu'}</button></div></div><div class="question-title-row"><span class="question-number">${index + 1}</span><div class="rich-text">${question.prompt}</div></div><p class="selection-hint">${finished ? 'Đã nộp bài · Xem đáp án và bản dịch bên dưới' : question.limit > 1 ? `Đã chọn ${answer.length}/${question.limit} đáp án` : 'Chọn đáp án rồi chuyển câu; bạn có thể quay lại trước khi nộp'}</p><div class="options" role="group" aria-label="Các lựa chọn">${optionsHtml}</div>${finished ? `<div class="feedback ${isRight ? '' : 'wrong'}" role="status"><strong>${isRight ? '✓ Chính xác!' : '✕ Chưa đúng.'}</strong><div class="feedback-answer">Đáp án đúng: ${correctOptions.map(option => option.number).join(', ')}</div></div>` : ''}${studyHtml}<div class="question-actions"><button id="mock-previous" class="button subtle" type="button" ${index === 0 ? 'disabled' : ''}>← Câu trước</button><div class="action-right"><button id="mock-next" class="button primary" type="button" ${index === mockQuestions.length - 1 ? 'disabled' : ''}>Câu tiếp theo →</button></div></div></article>`;
+    $('#mock-question-panel').innerHTML = `<article class="question-card"><div class="question-top"><span class="question-kind">Câu ${index + 1}/${mockQuestions.length} · ${question.limit > 1 ? `Chọn ${question.correct.length} đáp án` : 'Chọn một đáp án'}</span><div class="question-tools"><button id="mock-flag-button" class="tool-button ${mock.flags?.[question.id] ? 'flagged' : ''}" type="button">${mock.flags?.[question.id] ? '⚑ Bỏ đánh dấu' : '⚑ Đánh dấu'}</button></div></div><div class="question-title-row"><span class="question-number">${index + 1}</span><div class="rich-text">${question.prompt}</div></div><p class="selection-hint">${finished ? 'Đã nộp bài · Xem đáp án và bản dịch bên dưới' : question.limit > 1 ? `Đã chọn ${answer.length}/${question.limit} đáp án` : 'Chọn đáp án rồi chuyển câu; bạn có thể quay lại trước khi nộp'}</p><div class="options" role="group" aria-label="Các lựa chọn">${optionsHtml}</div>${finished ? `<div class="feedback ${isRight ? '' : 'wrong'}" role="status"><strong>${isRight ? '✓ Chính xác!' : '✕ Chưa đúng.'}</strong><div class="feedback-answer">Đáp án đúng: ${correctOptions.map(option => displayNumber(option.key)).join(', ')}</div></div>` : ''}${studyHtml}<div class="question-actions"><button id="mock-previous" class="button subtle" type="button" ${index === 0 ? 'disabled' : ''}>← Câu trước</button><div class="action-right"><button id="mock-next" class="button primary" type="button" ${index === mockQuestions.length - 1 ? 'disabled' : ''}>Câu tiếp theo →</button></div></div></article>`;
   }
   function moveMock(index) {
     if (!mock || index < 0 || index >= mockQuestions.length) return;
@@ -562,7 +626,13 @@
   }
   $('#mock-setup-back').addEventListener('click', closeExam);
   $('#mock-back-button').addEventListener('click', closeExam);
-  $$('#mock-version-field input').forEach(input => input.addEventListener('change', updateMockSetupProfile));
+  $$('#mock-version-field input').forEach(input => input.addEventListener('change', () => updateMockSetupProfile()));
+  $('#mock-question-count').addEventListener('input', updateMockSetupDetails);
+  $$('.mock-presets [data-mock-preset]').forEach(button => button.addEventListener('click', () => {
+    $('#mock-question-count').value = button.dataset.mockPreset === 'full' ? mockOfficialCount() : button.dataset.mockPreset;
+    updateMockSetupDetails();
+  }));
+  $$('#mock-range-start, #mock-range-end').forEach(input => input.addEventListener('input', () => { $('#mock-setup-error').hidden = true; }));
   $('#mock-start-button').addEventListener('click', startMock);
   $('#mock-review-last').addEventListener('click', () => { const saved = readMock(mockCode); if (saved?.submittedAt) resumeMock(saved); });
   $('#mock-submit-button').addEventListener('click', () => submitMock());
