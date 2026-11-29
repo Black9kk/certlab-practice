@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f7f9fc">
   <meta name="description" content="CertLab — luyện tập các bộ đề chứng chỉ Claude.">
   <title>CertLab · Luyện thi chứng chỉ</title>
-  <link rel="stylesheet" href="styles.css?v=wordbook1">
-  <script src="app.js?v=wordbook1" defer></script>
+  <link rel="stylesheet" href="styles.css?v=wordbook2">
+  <script src="app.js?v=wordbook2" defer></script>
 </head>
 <body>
   <div id="login-screen" class="login-screen">
@@ -43,7 +43,7 @@
     <header class="topbar">
       <div class="topbar-inner">
         <button id="home-link" class="brand-button" type="button" aria-label="Về trang bộ đề">CERT<span>LAB</span><span class="brand-dot">.</span></button>
-        <div class="topbar-right"><button id="wordbook-open" class="text-button" type="button" aria-haspopup="dialog" aria-controls="wordbook">Sổ từ vựng</button><span class="user-pill"><span class="user-avatar">A</span> admin</span><button id="logout-button" class="text-button" type="button">Đăng xuất</button></div>
+        <div class="topbar-right"><button id="word-add-open" class="text-button" type="button" aria-haspopup="dialog" aria-controls="word-add">+ Lưu từ</button><button id="wordbook-open" class="text-button" type="button" aria-haspopup="dialog" aria-controls="wordbook">Sổ từ vựng</button><span class="user-pill"><span class="user-avatar">A</span> admin</span><button id="logout-button" class="text-button" type="button">Đăng xuất</button></div>
       </div>
     </header>
     <main id="dashboard" class="page-wrap">
@@ -86,16 +86,21 @@
   </div>
   <dialog id="wordbook" aria-labelledby="wordbook-title">
     <header class="book-heading"><h2 id="wordbook-title">Sổ từ vựng</h2><button id="wordbook-close" class="button subtle" type="button">Thu lại</button></header>
-    <p class="book-help">Bạn có thể nhập từ hoặc bôi đen một cụm từ trong câu hỏi hay đáp án trước khi mở sổ.</p>
     <label for="book-cert">Chứng chỉ</label><select id="book-cert"></select>
+    <p id="book-status" role="status"></p>
+    <h3 id="book-count">Từ đã lưu</h3><ul id="book-list"></ul>
+    <small class="muted">Sổ từ vựng được lưu trong trình duyệt trên thiết bị này.</small>
+  </dialog>
+  <dialog id="word-add" aria-labelledby="word-add-title">
+    <header class="book-heading"><h2 id="word-add-title">Lưu từ vựng</h2><button id="word-add-close" class="button subtle" type="button">Thu lại</button></header>
+    <p class="book-help">Bôi đen từ trong đề hoặc đáp án rồi nhấn “Lưu từ” để điền nhanh.</p>
     <form id="word-form">
+      <label for="word-cert">Chứng chỉ</label><select id="word-cert"></select>
       <label for="book-word">Từ hoặc cụm từ tiếng Anh</label><input id="book-word" required maxlength="200" autocomplete="off">
       <label for="book-meaning">Nghĩa tiếng Việt</label><textarea id="book-meaning" required maxlength="2000" rows="2"></textarea>
       <button id="book-save" class="button primary" type="submit">Lưu từ</button>
     </form>
-    <p id="book-status" role="status"></p>
-    <h3 id="book-count">Từ đã lưu</h3><ul id="book-list"></ul>
-    <small class="muted">Sổ từ vựng được lưu trong trình duyệt trên thiết bị này.</small>
+    <p id="word-status" role="status"></p>
   </dialog>
 </body>
 </html>

@@ -83,6 +83,7 @@
   }
   function showAuth() {
     if ($('#wordbook').open) $('#wordbook').close();
+    if ($('#word-add').open) $('#word-add').close();
     $('#word-form').reset();
     $('#book-list').replaceChildren();
     $('#login-screen').hidden = false;
@@ -146,15 +147,18 @@
 
   const book = $('#wordbook');
   const certificate = $('#book-cert');
+  const addDialog = $('#word-add');
+  const addCertificate = $('#word-cert');
   const word = $('#book-word');
   const meaning = $('#book-meaning');
   const bookStatus = $('#book-status');
   manifest.forEach(entry => certificate.add(new Option(entry.title, entry.code)));
+  manifest.forEach(entry => addCertificate.add(new Option(entry.title, entry.code)));
 
   function termKey(term) { return term.trim().normalize('NFC').toLowerCase(); }
-  function bookStorageKey() { return 'certlab-wordbook-v1:' + certificate.value; }
-  function readWords() {
-    const entries = JSON.parse(localStorage.getItem(bookStorageKey()) || '[]');
+  function bookStorageKey(code) { return 'certlab-wordbook-v1:' + code; }
+  function readWords(code) {
+    const entries = JSON.parse(localStorage.getItem(bookStorageKey(code)) || '[]');
     if (!Array.isArray(entries) || entries.some(e => typeof e?.term !== 'string' || typeof e.meaning !== 'string')) {
       throw new Error('Invalid wordbook');
     }
@@ -164,7 +168,7 @@
     const list = $('#book-list');
     list.replaceChildren();
     try {
-      const entries = readWords();
+      const entries = readWords(certificate.value);
       $('#book-count').textContent = `Từ đã lưu (${entries.length})`;
       for (const entry of entries) {
         const row = document.createElement('li');
@@ -178,8 +182,11 @@
         definition.textContent = entry.meaning;
         edit.append(term, definition);
         edit.addEventListener('click', () => {
+          addCertificate.value = certificate.value;
           word.value = entry.term;
           meaning.value = entry.meaning;
+          book.close();
+          addDialog.showModal();
           meaning.focus();
         });
         const remove = document.createElement('button');
@@ -190,9 +197,8 @@
         remove.addEventListener('click', () => {
           if (!confirm(`Xóa “${entry.term}” khỏi sổ từ vựng này?`)) return;
           try {
-            const remaining = readWords().filter(e => termKey(e.term) !== termKey(entry.term));
-            localStorage.setItem(bookStorageKey(), JSON.stringify(remaining));
-            if (termKey(word.value) === termKey(entry.term)) $('#word-form').reset();
+            const remaining = readWords(certificate.value).filter(e => termKey(e.term) !== termKey(entry.term));
+            localStorage.setItem(bookStorageKey(certificate.value), JSON.stringify(remaining));
             bookStatus.textContent = 'Đã xóa từ.';
             renderWordbook();
           } catch { bookStatus.textContent = 'Không xóa được từ trong bộ nhớ trình duyệt.'; }
@@ -210,7 +216,7 @@
     if (!container || !selection || selection.isCollapsed || !container.contains(selection.anchorNode) || !container.contains(selection.focusNode)) return '';
     return selection.toString().trim();
   }
-  const opener = $('#wordbook-open');
+  const opener = $('#word-add-open');
   let pickedTerm = '';
   function captureTerm() {
     const panel = !$('#practice').hidden ? $('#question-panel') : !$('#mock-exam').hidden ? $('#mock-question-panel') : null;
@@ -219,25 +225,33 @@
   opener.addEventListener('pointerdown', () => { pickedTerm = captureTerm(); });
   opener.addEventListener('click', () => {
     const current = !$('#practice').hidden ? exam?.code : !$('#mock-exam').hidden || !$('#mock-setup').hidden ? mockCode : null;
-    if (current && current !== certificate.value) {
-      certificate.value = current;
-      $('#word-form').reset();
-    }
-    bookStatus.textContent = '';
+    $('#word-form').reset();
+    if (current) addCertificate.value = current;
+    $('#word-status').textContent = '';
     const selection = pickedTerm || captureTerm();
     pickedTerm = '';
     if (selection && selection.length <= word.maxLength) {
       word.value = selection;
-      try { meaning.value = readWords().find(e => termKey(e.term) === termKey(selection))?.meaning || ''; }
+      try { meaning.value = readWords(addCertificate.value).find(e => termKey(e.term) === termKey(selection))?.meaning || ''; }
       catch { meaning.value = ''; }
     }
+    addDialog.showModal();
+    (word.value ? meaning : word).focus();
+  });
+  $('#word-add-close').addEventListener('click', () => addDialog.close());
+  addCertificate.addEventListener('change', () => {
+    meaning.value = '';
+    $('#word-status').textContent = '';
+  });
+  $('#wordbook-open').addEventListener('click', () => {
+    const current = !$('#practice').hidden ? exam?.code : !$('#mock-exam').hidden || !$('#mock-setup').hidden ? mockCode : null;
+    if (current) certificate.value = current;
+    bookStatus.textContent = '';
     renderWordbook();
     book.showModal();
-    (word.value ? meaning : word).focus();
   });
   $('#wordbook-close').addEventListener('click', () => book.close());
   certificate.addEventListener('change', () => {
-    $('#word-form').reset();
     bookStatus.textContent = '';
     renderWordbook();
   });
@@ -245,20 +259,23 @@
     event.preventDefault();
     const entry = { term: word.value.trim(), meaning: meaning.value.trim() };
     if (!entry.term || !entry.meaning) {
-      bookStatus.textContent = 'Hãy nhập cả từ tiếng Anh và nghĩa tiếng Việt.';
+      $('#word-status').textContent = 'Hãy nhập cả từ tiếng Anh và nghĩa tiếng Việt.';
       return;
     }
     try {
-      const entries = readWords();
+      const entries = readWords(addCertificate.value);
       const index = entries.findIndex(e => termKey(e.term) === termKey(entry.term));
       if (index < 0) entries.unshift(entry);
       else entries[index] = entry;
-      localStorage.setItem(bookStorageKey(), JSON.stringify(entries));
+      const savedCertificate = addCertificate.value;
+      localStorage.setItem(bookStorageKey(savedCertificate), JSON.stringify(entries));
       $('#word-form').reset();
+      addCertificate.value = savedCertificate;
+      certificate.value = savedCertificate;
       renderWordbook();
-      bookStatus.textContent = index < 0 ? `Đã lưu “${entry.term}”.` : `Đã cập nhật “${entry.term}”.`;
+      $('#word-status').textContent = index < 0 ? `Đã lưu “${entry.term}”.` : `Đã cập nhật “${entry.term}”.`;
       word.focus();
-    } catch { bookStatus.textContent = 'Không lưu được từ. Kiểm tra bộ nhớ trình duyệt rồi thử lại.'; }
+    } catch { $('#word-status').textContent = 'Không lưu được từ. Kiểm tra bộ nhớ trình duyệt rồi thử lại.'; }
   });
 
   function readProgress(code) {

@@ -12,19 +12,19 @@
 @media(max-width:600px){.mock-setup-grid{grid-template-columns:1fr;gap:19px}}
 
 .option .option-content { user-select: text; }
-#wordbook { width: min(32rem, calc(100% - 1.5rem)); max-height: 88dvh; overflow: auto; overscroll-behavior: contain; padding: 1.4rem; border: 1px solid #d0ddeb; border-radius: 14px; color: #21344d; box-shadow: 0 20px 70px #10223b33; }
-#wordbook::backdrop { background: #14233880; }
+#wordbook, #word-add { width: min(32rem, calc(100% - 1.5rem)); max-height: 88dvh; overflow: auto; overscroll-behavior: contain; padding: 1.4rem; border: 1px solid #d0ddeb; border-radius: 14px; color: #21344d; box-shadow: 0 20px 70px #10223b33; }
+#wordbook::backdrop, #word-add::backdrop { background: #14233880; }
 .book-heading, #book-list li { display: flex; justify-content: space-between; align-items: center; gap: .8rem; }
 .book-heading h2 { margin: 0; font-size: 1.4rem; }
 .book-help { color: #56687e; font-size: .88rem; line-height: 1.5; }
-#wordbook label { display: block; margin: .9rem 0 .35rem; font-weight: 650; font-size: .88rem; }
-#wordbook select, #wordbook input, #wordbook textarea { width: 100%; box-sizing: border-box; padding: .65rem; border: 1px solid #becbdd; border-radius: 7px; color: inherit; background: white; font: inherit; }
-#wordbook textarea { resize: vertical; }
+#wordbook label, #word-add label { display: block; margin: .9rem 0 .35rem; font-weight: 650; font-size: .88rem; }
+#wordbook select, #word-add select, #word-add input, #word-add textarea { width: 100%; box-sizing: border-box; padding: .65rem; border: 1px solid #becbdd; border-radius: 7px; color: inherit; background: white; font: inherit; }
+#word-add textarea { resize: vertical; }
 #book-save { margin-top: .65rem; }
-#book-status { font-size: .85rem; }
+#book-status, #word-status { font-size: .85rem; }
 #book-list { margin: .5rem 0 1rem; padding: 0; list-style: none; }
 #book-list li { border-top: 1px solid #dce4ef; padding: .4rem 0; }
 .book-entry { flex: 1; min-width: 0; padding: .35rem; text-align: left; color: inherit; background: none; border: 0; overflow-wrap: anywhere; }
 .book-entry strong, .book-entry span { display: block; }
 .book-entry span { margin-top: .2rem; white-space: pre-wrap; }
-@media (max-width:600px) { #wordbook { padding: 1rem; } }
+@media (max-width:600px) { #wordbook, #word-add { padding: 1rem; } .topbar-right { gap: 8px; } }
