@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f7f9fc">
   <meta name="description" content="CertLab — luyện tập các bộ đề chứng chỉ Claude.">
   <title>CertLab · Luyện thi chứng chỉ</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="styles.css?v=wordbook1">
+  <script src="app.js?v=wordbook1" defer></script>
 </head>
 <body>
   <div id="login-screen" class="login-screen">
@@ -43,7 +43,7 @@
     <header class="topbar">
       <div class="topbar-inner">
         <button id="home-link" class="brand-button" type="button" aria-label="Về trang bộ đề">CERT<span>LAB</span><span class="brand-dot">.</span></button>
-        <div class="topbar-right"><span class="user-pill"><span class="user-avatar">A</span> admin</span><button id="logout-button" class="text-button" type="button">Đăng xuất</button></div>
+        <div class="topbar-right"><button id="wordbook-open" class="text-button" type="button" aria-haspopup="dialog" aria-controls="wordbook">Sổ từ vựng</button><span class="user-pill"><span class="user-avatar">A</span> admin</span><button id="logout-button" class="text-button" type="button">Đăng xuất</button></div>
       </div>
     </header>
     <main id="dashboard" class="page-wrap">
@@ -84,5 +84,18 @@
       <div class="workspace page-wrap"><aside class="sidebar" id="mock-sidebar"><div class="sidebar-header"><div><h2>Bản đồ câu hỏi</h2><span id="mock-map-total"></span></div><button id="mock-question-jump" class="back-button mock-mobile-nav" type="button">↑ Câu hiện tại</button></div><p id="mock-map-help" class="mock-map-help">Chọn số câu để chuyển nhanh. Chấm điểm sau khi nộp bài.</p><div id="mock-map" class="question-map"></div><div class="map-paging"><button id="mock-map-prev" type="button" aria-label="Trang câu hỏi trước">←</button><span id="mock-map-page"></span><button id="mock-map-next" type="button" aria-label="Trang câu hỏi tiếp">→</button></div><div class="legend"><span><i class="legend-dot current"></i> Hiện tại</span><span id="mock-legend-answered"><i class="legend-dot answered"></i> Đã chọn</span><span id="mock-legend-correct" hidden><i class="legend-dot correct"></i> Đúng</span><span id="mock-legend-incorrect" hidden><i class="legend-dot incorrect"></i> Sai/chưa làm</span><span><i class="legend-dot flagged"></i> Đánh dấu</span></div></aside><section id="mock-question-panel" class="question-panel" aria-live="polite"></section></div>
     </main>
   </div>
+  <dialog id="wordbook" aria-labelledby="wordbook-title">
+    <header class="book-heading"><h2 id="wordbook-title">Sổ từ vựng</h2><button id="wordbook-close" class="button subtle" type="button">Thu lại</button></header>
+    <p class="book-help">Bạn có thể nhập từ hoặc bôi đen một cụm từ trong câu hỏi hay đáp án trước khi mở sổ.</p>
+    <label for="book-cert">Chứng chỉ</label><select id="book-cert"></select>
+    <form id="word-form">
+      <label for="book-word">Từ hoặc cụm từ tiếng Anh</label><input id="book-word" required maxlength="200" autocomplete="off">
+      <label for="book-meaning">Nghĩa tiếng Việt</label><textarea id="book-meaning" required maxlength="2000" rows="2"></textarea>
+      <button id="book-save" class="button primary" type="submit">Lưu từ</button>
+    </form>
+    <p id="book-status" role="status"></p>
+    <h3 id="book-count">Từ đã lưu</h3><ul id="book-list"></ul>
+    <small class="muted">Sổ từ vựng được lưu trong trình duyệt trên thiết bị này.</small>
+  </dialog>
 </body>
 </html>

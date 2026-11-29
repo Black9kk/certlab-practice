@@ -24,7 +24,8 @@
   let filter = 'all';
   let mapPage = 0;
   let inlineError = '';
-  let encryptionKey = null;
+  let session = null;
+  let practiceRequest = 0;
   let mock = null;
   let mockQuestions = [];
   let mockCode = null;
@@ -39,8 +40,7 @@
     return Uint8Array.from(atob(value), character => character.charCodeAt(0));
   }
 
-  async function deriveKey(password, config) {
-    const passwordKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  async function deriveKey(passwordKey, config) {
     return crypto.subtle.deriveKey(
       { name: 'PBKDF2', hash: 'SHA-256', salt: fromBase64(config.salt), iterations: config.iterations },
       passwordKey,
@@ -53,8 +53,38 @@
     const bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(blob.iv) }, key, fromBase64(blob.ciphertext));
     return new TextDecoder().decode(bytes);
   }
-  function isAuthenticated() { return !!encryptionKey; }
+  function isAuthenticated() { return !!session; }
+  async function fetchData(filename, salt, cache) {
+    const url = new URL('data/' + filename, document.baseURI);
+    if (salt) url.searchParams.set('v', salt);
+    const response = await fetch(url, { cache });
+    if (!response.ok) throw new Error('network');
+    return response.json();
+  }
+  async function loadBank(code) {
+    const active = session;
+    const filename = encodeURIComponent(code) + '.enc.json';
+    async function read(key, salt, cache) {
+      const blob = await fetchData(filename, salt, cache);
+      return JSON.parse(await decryptBlob(blob, key));
+    }
+    try {
+      return await read(active.key, active.salt, 'default');
+    } catch (error) {
+      if (error.name !== 'OperationError' || active !== session) throw error;
+      // A new release can replace the encrypted files while a study tab stays open.
+      const config = await fetchData('config.json', null, 'reload');
+      const key = await deriveKey(active.passwordKey, config);
+      const bank = await read(key, config.salt, 'reload');
+      active.key = key;
+      active.salt = config.salt;
+      return bank;
+    }
+  }
   function showAuth() {
+    if ($('#wordbook').open) $('#wordbook').close();
+    $('#word-form').reset();
+    $('#book-list').replaceChildren();
     $('#login-screen').hidden = false;
     $('#app-screen').hidden = true;
     $('#password').value = '';
@@ -79,15 +109,14 @@
     const error = $('#login-error');
     let valid = false;
     if (username === 'admin' && password) try {
-      const configResponse = await fetch('data/config.json');
-      const checkResponse = await fetch('data/check.enc.json');
-      if (!configResponse.ok || !checkResponse.ok) throw new Error('network');
-      const config = await configResponse.json();
-      const candidateKey = await deriveKey(password, config);
-      valid = await decryptBlob(await checkResponse.json(), candidateKey) === 'certlab-v1-auth';
-      if (valid) encryptionKey = candidateKey;
+      const config = await fetchData('config.json', null, 'no-cache');
+      const passwordKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+      const candidateKey = await deriveKey(passwordKey, config);
+      const check = await fetchData('check.enc.json', config.salt, 'no-cache');
+      valid = await decryptBlob(check, candidateKey) === 'certlab-v1-auth';
+      if (valid) session = { key: candidateKey, salt: config.salt, passwordKey };
     } catch (failure) {
-      if (failure.message === 'network') {
+      if (failure.message === 'network' || failure instanceof TypeError) {
         error.textContent = 'Không tải được dữ liệu mã hóa. Kiểm tra kết nối rồi thử lại.';
         error.hidden = false;
         return;
@@ -103,7 +132,7 @@
     showApp();
   });
   $('#logout-button').addEventListener('click', () => {
-    encryptionKey = null;
+    session = null;
     exam = null;
     mock = null;
     mockQuestions = [];
@@ -114,6 +143,123 @@
   });
   $('#home-link').addEventListener('click', closeExam);
   $('#back-button').addEventListener('click', closeExam);
+
+  const book = $('#wordbook');
+  const certificate = $('#book-cert');
+  const word = $('#book-word');
+  const meaning = $('#book-meaning');
+  const bookStatus = $('#book-status');
+  manifest.forEach(entry => certificate.add(new Option(entry.title, entry.code)));
+
+  function termKey(term) { return term.trim().normalize('NFC').toLowerCase(); }
+  function bookStorageKey() { return 'certlab-wordbook-v1:' + certificate.value; }
+  function readWords() {
+    const entries = JSON.parse(localStorage.getItem(bookStorageKey()) || '[]');
+    if (!Array.isArray(entries) || entries.some(e => typeof e?.term !== 'string' || typeof e.meaning !== 'string')) {
+      throw new Error('Invalid wordbook');
+    }
+    return entries;
+  }
+  function renderWordbook() {
+    const list = $('#book-list');
+    list.replaceChildren();
+    try {
+      const entries = readWords();
+      $('#book-count').textContent = `Từ đã lưu (${entries.length})`;
+      for (const entry of entries) {
+        const row = document.createElement('li');
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'book-entry';
+        edit.title = 'Chỉnh sửa nghĩa';
+        const term = document.createElement('strong');
+        term.textContent = entry.term;
+        const definition = document.createElement('span');
+        definition.textContent = entry.meaning;
+        edit.append(term, definition);
+        edit.addEventListener('click', () => {
+          word.value = entry.term;
+          meaning.value = entry.meaning;
+          meaning.focus();
+        });
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'text-button';
+        remove.textContent = 'Xóa';
+        remove.setAttribute('aria-label', 'Xóa từ ' + entry.term);
+        remove.addEventListener('click', () => {
+          if (!confirm(`Xóa “${entry.term}” khỏi sổ từ vựng này?`)) return;
+          try {
+            const remaining = readWords().filter(e => termKey(e.term) !== termKey(entry.term));
+            localStorage.setItem(bookStorageKey(), JSON.stringify(remaining));
+            if (termKey(word.value) === termKey(entry.term)) $('#word-form').reset();
+            bookStatus.textContent = 'Đã xóa từ.';
+            renderWordbook();
+          } catch { bookStatus.textContent = 'Không xóa được từ trong bộ nhớ trình duyệt.'; }
+        });
+        row.append(edit, remove);
+        list.append(row);
+      }
+    } catch {
+      $('#book-count').textContent = 'Từ đã lưu';
+      bookStatus.textContent = 'Không đọc được sổ từ vựng trên trình duyệt này.';
+    }
+  }
+  function selectedQuestionText(container) {
+    const selection = window.getSelection();
+    if (!container || !selection || selection.isCollapsed || !container.contains(selection.anchorNode) || !container.contains(selection.focusNode)) return '';
+    return selection.toString().trim();
+  }
+  const opener = $('#wordbook-open');
+  let pickedTerm = '';
+  function captureTerm() {
+    const panel = !$('#practice').hidden ? $('#question-panel') : !$('#mock-exam').hidden ? $('#mock-question-panel') : null;
+    return selectedQuestionText(panel);
+  }
+  opener.addEventListener('pointerdown', () => { pickedTerm = captureTerm(); });
+  opener.addEventListener('click', () => {
+    const current = !$('#practice').hidden ? exam?.code : !$('#mock-exam').hidden || !$('#mock-setup').hidden ? mockCode : null;
+    if (current && current !== certificate.value) {
+      certificate.value = current;
+      $('#word-form').reset();
+    }
+    bookStatus.textContent = '';
+    const selection = pickedTerm || captureTerm();
+    pickedTerm = '';
+    if (selection && selection.length <= word.maxLength) {
+      word.value = selection;
+      try { meaning.value = readWords().find(e => termKey(e.term) === termKey(selection))?.meaning || ''; }
+      catch { meaning.value = ''; }
+    }
+    renderWordbook();
+    book.showModal();
+    (word.value ? meaning : word).focus();
+  });
+  $('#wordbook-close').addEventListener('click', () => book.close());
+  certificate.addEventListener('change', () => {
+    $('#word-form').reset();
+    bookStatus.textContent = '';
+    renderWordbook();
+  });
+  $('#word-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const entry = { term: word.value.trim(), meaning: meaning.value.trim() };
+    if (!entry.term || !entry.meaning) {
+      bookStatus.textContent = 'Hãy nhập cả từ tiếng Anh và nghĩa tiếng Việt.';
+      return;
+    }
+    try {
+      const entries = readWords();
+      const index = entries.findIndex(e => termKey(e.term) === termKey(entry.term));
+      if (index < 0) entries.unshift(entry);
+      else entries[index] = entry;
+      localStorage.setItem(bookStorageKey(), JSON.stringify(entries));
+      $('#word-form').reset();
+      renderWordbook();
+      bookStatus.textContent = index < 0 ? `Đã lưu “${entry.term}”.` : `Đã cập nhật “${entry.term}”.`;
+      word.focus();
+    } catch { bookStatus.textContent = 'Không lưu được từ. Kiểm tra bộ nhớ trình duyệt rồi thử lại.'; }
+  });
 
   function readProgress(code) {
     try {
@@ -165,6 +311,9 @@
     if (!isAuthenticated()) return showAuth();
     const found = manifest.find(entry => entry.code === code);
     if (!found) return;
+    const request = ++practiceRequest;
+    mockCode = null;
+    mock = null;
     exam = found;
     questions = [];
     clearInterval(mockTimer);
@@ -177,10 +326,8 @@
     $('#question-panel').innerHTML = '<div class="question-card loading">Đang tải bộ câu hỏi…</div>';
     location.hash = code;
     try {
-      const response = await fetch(`data/${encodeURIComponent(code)}.enc.json`);
-      if (!response.ok) throw new Error('load');
-      const loaded = JSON.parse(await decryptBlob(await response.json(), encryptionKey));
-      if (exam.code !== code) return;
+      const loaded = await loadBank(code);
+      if (exam !== found || request !== practiceRequest) return;
       questions = loaded;
       progress = readProgress(code);
       progress.current = Math.min(Math.max(progress.current, 0), questions.length - 1);
@@ -188,8 +335,10 @@
       mapPage = Math.floor(progress.current / PAGE_SIZE);
       inlineError = '';
       renderPractice();
-    } catch {
-      $('#question-panel').innerHTML = '<div class="question-card empty"><h2>Không tải được bộ đề</h2><p>Kiểm tra kết nối rồi thử lại.</p><button class="button primary" type="button" id="retry-load">Thử lại</button></div>';
+    } catch (error) {
+      if (exam !== found || request !== practiceRequest) return;
+      const detail = error.name === 'OperationError' ? 'Không giải mã được bộ đề. Hãy đăng nhập lại rồi mở bộ đề.' : 'Hãy thử tải lại bộ đề. Tiến độ của bạn vẫn được giữ trong trình duyệt.';
+      $('#question-panel').innerHTML = `<div class="question-card empty"><h2>Không tải được bộ đề</h2><p>${detail}</p><button class="button primary" type="button" id="retry-load">Thử lại</button></div>`;
       $('#retry-load').addEventListener('click', () => openExam(code));
     }
   }
@@ -292,6 +441,7 @@
   }
   $('#question-panel').addEventListener('click', event => {
     const option = event.target.closest('[data-option]');
+    if (option && selectedQuestionText(option)) return;
     if (option && !checked(progress.current)) {
       const value = option.dataset.option;
       const old = selected(progress.current);
@@ -418,12 +568,6 @@
     if (previous && !previous.submittedAt) resumeMock(previous);
     else renderMockSetup(code);
   }
-  function loadMockBank(code) {
-    return fetch(`data/${encodeURIComponent(code)}.enc.json`).then(response => {
-      if (!response.ok) throw new Error('load');
-      return response.json();
-    }).then(blob => decryptBlob(blob, encryptionKey)).then(JSON.parse);
-  }
   function shuffledMockPool(bank, rangeStart, rangeEnd) {
     const seen = new Set();
     const pool = bank.slice(rangeStart - 1, rangeEnd).filter(question => {
@@ -467,7 +611,7 @@
     button.disabled = true;
     button.textContent = 'Đang tạo đề…';
     try {
-      const bank = await loadMockBank(code);
+      const bank = await loadBank(code);
       if (mockCode !== code) return;
       const pool = shuffledMockPool(bank, rangeStart, rangeEnd);
       if (pool.length < count) throw new Error(`Trong khoảng câu ${rangeStart}–${rangeEnd} chỉ có ${pool.length} câu dùng được sau khi bỏ câu trùng hoặc thiếu nội dung. Hãy giảm số câu hoặc mở rộng khoảng.`);
@@ -507,7 +651,7 @@
     $('#mock-exam').hidden = false;
     $('#mock-question-panel').innerHTML = '<div class="question-card loading">Đang mở đề thi thử…</div>';
     try {
-      const bank = await loadMockBank(code);
+      const bank = await loadBank(code);
       if (mockCode !== code) return;
       const byId = new Map(bank.map(question => [question.id, question]));
       mockQuestions = saved.questionIds.map(id => byId.get(id));
@@ -531,10 +675,14 @@
     if (!mock.submittedAt) mockTimer = setInterval(updateMockTimer, 1000);
     renderMock();
   }
+  function formatClock(seconds) {
+    return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  }
   function updateMockTimer() {
     if (!mock || mock.submittedAt) return;
-    const seconds = Math.max(0, Math.ceil((mock.deadline - Date.now()) / 1000));
-    $('#mock-timer').textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    const now = Date.now();
+    const seconds = Math.max(0, Math.ceil((mock.deadline - now) / 1000));
+    $('#mock-timer').textContent = formatClock(seconds);
     $('#mock-timer').classList.toggle('urgent', seconds <= 300);
     if (!seconds) submitMock(true);
   }
@@ -577,9 +725,13 @@
     $('#mock-legend-incorrect').hidden = !mock.submittedAt;
     $('#mock-map-help').textContent = mock.submittedAt ? 'Chọn số câu để xem đáp án và bản dịch.' : 'Chọn số câu để chuyển nhanh. Chấm điểm sau khi nộp bài.';
     if (mock.submittedAt) {
+      const seconds = Math.floor(Math.max(0, Math.min(mock.submittedAt, mock.deadline) - mock.startedAt) / 1000);
+      $('#mock-timer').classList.remove('urgent');
       $('#mock-timer').textContent = mock.timedOut ? 'Hết giờ' : 'Đã nộp';
-      $('#mock-summary').innerHTML = `<strong>${result.right}/${mockQuestions.length} câu đúng · ${Math.round(result.right / mockQuestions.length * 100)}%</strong><p>${result.wrong} câu sai · ${result.unanswered} câu chưa trả lời. Đây là tỷ lệ đúng của đề thi thử; bài thi thật dùng thang điểm quy đổi 100–1.000.</p>`;
-    } else updateMockTimer();
+      $('#mock-summary').innerHTML = `<strong>${result.right}/${mockQuestions.length} câu đúng · ${Math.round(result.right / mockQuestions.length * 100)}%</strong><p id="mock-elapsed">Thời gian làm bài: ${Math.floor(seconds / 60)} phút ${seconds % 60} giây</p><p>${result.wrong} câu sai · ${result.unanswered} câu chưa trả lời. Đây là tỷ lệ đúng của đề thi thử; bài thi thật dùng thang điểm quy đổi 100–1.000.</p>`;
+    } else {
+      updateMockTimer();
+    }
     renderMockMap();
     renderMockQuestion();
   }
@@ -645,6 +797,7 @@
   $('#mock-question-panel').addEventListener('click', event => {
     if (!mock) return;
     const option = event.target.closest('[data-mock-option]');
+    if (option && selectedQuestionText(option)) return;
     if (option && !mock.submittedAt) {
       const question = mockQuestions[mock.current];
       const value = option.dataset.mockOption;
